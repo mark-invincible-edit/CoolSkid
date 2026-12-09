@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luau Remote Console</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131822;
+      --panel-alt: #19202e;
+      --border: #263042;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.success { background: rgba(16, 185, 129, 0.15); border-color: var(--green); color: var(--green); }
+    button.danger { background: rgba(239, 68, 68, 0.15); border-color: var(--red); color: var(--red); }
+    button.tab-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .container {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    input:focus, textarea:focus { border-color: var(--accent); }
+
+    textarea.code-box {
+      font-family: "Fira Code", "Cascadia Code", Consolas, monospace;
+      min-height: 210px;
+      resize: vertical;
+      tab-size: 4;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .badge-live { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge-history { background: rgba(139, 155, 180, 0.14); color: var(--muted); border: 1px solid var(--border); }
+    .badge-approved { background: rgba(16, 185, 129, 0.16); color: var(--green); }
+    .badge-pending { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 18px;
+    }
+
+    .game-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .game-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #090c10;
+    }
+
+    .game-body {
+      padding: 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .game-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .game-title:hover { color: var(--accent); }
+
+    .game-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .player-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .player-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .player-pill:hover { border-color: var(--accent); color: var(--accent); }
+
+    .status-msg {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .status-ok { display: block; background: rgba(16, 185, 129, 0.15); border: 1px solid var(--green); color: #a7f3d0; }
+    .status-err { display: block; background: rgba(239, 68, 68, 0.15); border: 1px solid var(--red); color: #fecaca; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    th { color: var(--muted); font-weight: 600; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>⚡ Luau Remote Console</span>
+  </div>
+  <div class="nav-tabs">
+    <button id="tabMainBtn" class="tab-active" onclick="switchView('main')">Executor & Games</button>
+    <button id="tabAdminBtn" onclick="switchView('admin')">Admin Panel</button>
+  </div>
+  <div id="userHeaderArea" style="display:flex;align-items:center;gap:10px;"></div>
+</header>
+
+<div class="container">
+
+  <!-- MAIN VIEW: ACCOUNT + EXECUTOR + GAMES -->
+  <div id="viewMain">
+    <div class="grid-2">
+      <!-- ACCOUNT CARD -->
+      <div class="card">
+        <h2 id="authCardTitle">Account</h2>
+
+        <!-- Logged Out Form -->
+        <div id="authForms">
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button id="modeLoginBtn" class="primary" style="flex:1;" onclick="setAuthMode('login')">Log In</button>
+            <button id="modeSignupBtn" style="flex:1;" onclick="setAuthMode('signup')">Sign Up</button>
+          </div>
+          <label>Username</label>
+          <input type="text" id="authUsername" placeholder="Enter username" autocomplete="username" />
+          <label>Password</label>
+          <input type="password" id="authPassword" placeholder="Enter password" autocomplete="current-password" />
+          <button class="primary" style="width:100%;" onclick="submitAuth()" id="authSubmitBtn">Log In</button>
+          <div id="authFeedback" class="status-msg"></div>
+        </div>
+
+        <!-- Logged In Info -->
+        <div id="authLoggedIn" class="hidden">
+          <p style="margin-bottom:10px;">Signed in as <strong id="profileUsername"></strong></p>
+          <p style="margin-bottom:16px;">Status: <span id="profileStatusBadge" class="badge"></span></p>
+          <p id="pendingNote" class="hidden" style="font-size:0.85rem;color:var(--amber);margin-bottom:14px;">
+            An administrator must approve your account before you can execute Luau commands.
+          </p>
+          <button class="danger" style="width:100%;" onclick="logout()">Log Out</button>
+        </div>
+      </div>
+
+      <!-- LUAU EXECUTOR CARD -->
+      <div class="card">
+        <h2>
+          <span>Execute Luau on Server</span>
+          <span style="font-size:0.8rem;color:var(--muted);font-weight:400;">Targets the server JobId containing your username</span>
+        </h2>
+        <label>Your Roblox Username (In-Game)</label>
+        <input type="text" id="targetRobloxUser" placeholder="e.g. Builderman" />
+
+        <label>Luau Code (Runs via vLua loadstring)</label>
+        <textarea id="luauCode" class="code-box" spellcheck="false">print("Hello from web executor!")</textarea>
+
+        <button class="primary" onclick="executeLuau()">Execute in Server</button>
+        <div id="execFeedback" class="status-msg"></div>
+      </div>
+    </div>
+
+    <!-- GAMES LIST CARD -->
+    <div class="card">
+      <h2>
+        <span>Tracked Games (Live & Past 30 Days)</span>
+        <button onclick="loadGames()">↻ Refresh</button>
+      </h2>
+      <div id="gamesContainer" class="games-grid">
+        <p style="color:var(--muted);">Loading games...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN VIEW (Rendered dynamically ONLY after Cloudflare Worker verifies ADMIN_PASSWORD) -->
+  <div id="viewAdmin" class="hidden">
+    <div class="card" id="adminLoginCard" style="max-width:440px;margin:0 auto;">
+      <h2>Admin Authentication</h2>
+      <p style="font-size:0.85rem;color:var(--muted);margin-bottom:14px;">
+        Enter the server admin password to manage and approve accounts.
+      </p>
+      <label>Admin Password</label>
+      <input type="password" id="adminPasswordInput" placeholder="Admin secret password" />
+      <button class="primary" style="width:100%;" onclick="adminLogin()">Unlock Admin Panel</button>
+      <div id="adminLoginFeedback" class="status-msg"></div>
+    </div>
+
+    <!-- Empty mount point; populated strictly from authenticated API response -->
+    <div id="adminPanelMount"></div>
+  </div>
+
+</div>
+
+<script>
+  // =========================================================
+  // CONFIGURATION: Replace with your deployed Cloudflare Worker URL
+  // =========================================================
+  const WORKER_URL = "https://YOUR-WORKER-SUBDOMAIN.workers.dev";
+
+  let authMode = "login";
+  let currentUser = null;
+
+  function getToken() {
+    return localStorage.getItem("exec_user_token") || "";
+  }
+
+  function getAdminToken() {
+    return sessionStorage.getItem("exec_admin_token") || "";
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function showStatus(elId, msg, isOk) {
+    const el = document.getElementById(elId);
+    el.textContent = msg;
+    el.className = "status-msg " + (isOk ? "status-ok" : "status-err");
+  }
+
+  function switchView(view) {
+    document.getElementById("viewMain").classList.toggle("hidden", view !== "main");
+    document.getElementById("viewAdmin").classList.toggle("hidden", view !== "admin");
+    document.getElementById("tabMainBtn").classList.toggle("tab-active", view === "main");
+    document.getElementById("tabAdminBtn").classList.toggle("tab-active", view === "admin");
+
+    if (view === "admin" && getAdminToken()) {
+      loadAdminUsers();
+    }
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    document.getElementById("modeLoginBtn").className = mode === "login" ? "primary" : "";
+    document.getElementById("modeSignupBtn").className = mode === "signup" ? "primary" : "";
+    document.getElementById("authSubmitBtn").textContent = mode === "login" ? "Log In" : "Create Account";
+    document.getElementById("authFeedback").className = "status-msg";
+  }
+
+  function renderUserState() {
+    const forms = document.getElementById("authForms");
+    const loggedIn = document.getElementById("authLoggedIn");
+    const headerArea = document.getElementById("userHeaderArea");
+
+    if (!currentUser) {
+      forms.classList.remove("hidden");
+      loggedIn.classList.add("hidden");
+      headerArea.innerHTML = `<span style="font-size:0.85rem;color:var(--muted);">Not logged in</span>`;
+      return;
+    }
+
+    forms.classList.add("hidden");
+    loggedIn.classList.remove("hidden");
+    document.getElementById("profileUsername").textContent = currentUser.username;
+
+    const badge = document.getElementById("profileStatusBadge");
+    badge.textContent = currentUser.approved ? "Approved" : "Pending Approval";
+    badge.className = "badge " + (currentUser.approved ? "badge-approved" : "badge-pending");
+
+    document.getElementById("pendingNote").classList.toggle("hidden", currentUser.approved);
+
+    headerArea.innerHTML = `
+      <span style="font-size:0.85rem;"><strong>${escapeHtml(currentUser.username)}</strong></span>
+      <span class="badge ${currentUser.approved ? "badge-approved" : "badge-pending"}">
+        ${currentUser.approved ? "Approved" : "Pending"}
+      </span>
+    `;
+  }
+
+  async function submitAuth() {
+    const username = document.getElementById("authUsername").value.trim();
+    const password = document.getElementById("authPassword").value;
+    const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/signup";
+
+    try {
+      const res = await fetch(`${WORKER_URL}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showStatus("authFeedback", data.error || "Authentication failed.", false);
+        return;
+      }
+
+      localStorage.setItem("exec_user_token", data.token);
+      currentUser = data.user;
+      document.getElementById("authPassword").value = "";
+      renderUserState();
+    } catch (e) {
+      showStatus("authFeedback", "Network error connecting to Cloudflare Worker.", false);
+    }
+  }
+
+  async function checkSession() {
+    const token = getToken();
+    if (!token) {
+      renderUserState();
+      return;
+    }
+
+    try {
+      const res = await fetch(`${WORKER_URL}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        currentUser = data.user;
+      } else {
+        localStorage.removeItem("exec_user_token");
+        currentUser = null;
+      }
+    } catch (_) {}
+    renderUserState();
+  }
+
+  async function logout() {
+    const token = getToken();
+    if (token) {
+      await fetch(`${WORKER_URL}/api/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    localStorage.removeItem("exec_user_token");
+    currentUser = null;
+    renderUserState();
+  }
+
+  async function executeLuau() {
+    const token = getToken();
+    if (!token) {
+      showStatus("execFeedback", "You must log in first.", false);
+      return;
+    }
+
+    const robloxUsername = document.getElementById("targetRobloxUser").value.trim();
+    const code = document.getElementById("luauCode").value;
+
+    try {
+      const res = await fetch(`${WORKER_URL}/api/execute`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ robloxUsername, code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showStatus("execFeedback", data.error || "Execution failed.", false);
+        return;
+      }
+      showStatus("execFeedback", data.message, true);
+    } catch (e) {
+      showStatus("execFeedback", "Failed to reach server.", false);
+    }
+  }
+
+  function selectPlayer(name) {
+    document.getElementById("targetRobloxUser").value = name;
+  }
+
+  async function loadGames() {
+    const container = document.getElementById("gamesContainer");
+    try {
+      const res = await fetch(`${WORKER_URL}/api/games`);
+      const data = await res.json();
+      const games = data.games || [];
+
+      if (games.length === 0) {
+        container.innerHTML = `<p style="color:var(--muted);">No games recorded in the past 30 days yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = games
+        .map((g) => {
+          const lastSeenDate = new Date(g.lastSeen).toLocaleDateString();
+          const playerPills =
+            g.players && g.players.length > 0
+              ? `<div class="player-pills">${g.players
+                  .map(
+                    (p) =>
+                      `<span class="player-pill" title="Click to target" onclick="selectPlayer('${escapeHtml(
+                        p
+                      )}')">${escapeHtml(p)}</span>`
+                  )
+                  .join("")}</div>`
+              : "";
+
+          return `
+            <div class="game-card">
+              <a href="${escapeHtml(g.link)}" target="_blank" rel="noopener noreferrer">
+                <img class="game-thumb" src="${escapeHtml(g.thumbnail)}" alt="${escapeHtml(g.name)}" />
+              </a>
+              <div class="game-body">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                    <span class="badge ${g.isLive ? "badge-live" : "badge-history"}">
+                      ${g.isLive ? `● Live (${g.activeServers} server${g.activeServers === 1 ? "" : "s"})` : "Past 30 Days"}
+                    </span>
+                    <span style="font-size:0.8rem;color:var(--muted);">ID: ${g.placeId}</span>
+                  </div>
+                  <a class="game-title" href="${escapeHtml(g.link)}" target="_blank" rel="noopener noreferrer">
+                    ${escapeHtml(g.name)}
+                  </a>
+                </div>
+                <div class="game-meta">
+                  <div><strong>Active Players:</strong> ${g.playerCount}</div>
+                  <div><strong>Last Seen:</strong> ${g.isLive ? "Right now" : lastSeenDate}</div>
+                  <div><a href="${escapeHtml(g.link)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open on Roblox ↗</a></div>
+                  ${playerPills}
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    } catch (e) {
+      container.innerHTML = `<p style="color:var(--red);">Could not load games from Worker.</p>`;
+    }
+  }
+
+  // =========================================================
+  // ADMIN PANEL LOGIC (STRICTLY SERVER-VERIFIED)
+  // =========================================================
+  async function adminLogin() {
+    const password = document.getElementById("adminPasswordInput").value;
+    try {
+      const res = await fetch(`${WORKER_URL}/api/admin/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showStatus("adminLoginFeedback", data.error || "Invalid admin password.", false);
+        return;
+      }
+
+      sessionStorage.setItem("exec_admin_token", data.adminToken);
+      document.getElementById("adminPasswordInput").value = "";
+      await loadAdminUsers();
+    } catch (e) {
+      showStatus("adminLoginFeedback", "Error connecting to server.", false);
+    }
+  }
+
+  function adminLogout() {
+    sessionStorage.removeItem("exec_admin_token");
+    document.getElementById("adminPanelMount").innerHTML = "";
+    document.getElementById("adminLoginCard").classList.remove("hidden");
+  }
+
+  async function loadAdminUsers() {
+    const adminToken = getAdminToken();
+    const mount = document.getElementById("adminPanelMount");
+    const loginCard = document.getElementById("adminLoginCard");
+
+    if (!adminToken) {
+      mount.innerHTML = "";
+      loginCard.classList.remove("hidden");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${WORKER_URL}/api/admin/users`, {
+        headers: { "X-Admin-Token": adminToken },
+      });
+
+      if (!res.ok) {
+        adminLogout();
+        return;
+      }
+
+      const data = await res.json();
+      const users = data.users || [];
+      loginCard.classList.add("hidden");
+
+      mount.innerHTML = `
+        <div class="card">
+          <h2>
+            <span>User Account Approvals (${users.length})</span>
+            <div style="display:flex;gap:8px;">
+              <button onclick="loadAdminUsers()">↻ Refresh</button>
+              <button class="danger" onclick="adminLogout()">Lock Admin Panel</button>
+            </div>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Created</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${users
+                .map(
+                  (u) => `
+                <tr>
+                  <td><strong>${escapeHtml(u.username)}</strong></td>
+                  <td>${u.createdAt ? new Date(u.createdAt).toLocaleString() : "N/A"}</td>
+                  <td>
+                    <span class="badge ${u.approved ? "badge-approved" : "badge-pending"}">
+                      ${u.approved ? "Approved" : "Pending"}
+                    </span>
+                  </td>
+                  <td style="display:flex;gap:8px;">
+                    ${
+                      u.approved
+                        ? `<button onclick="setUserApproval('${escapeHtml(u.username)}', false)">Revoke</button>`
+                        : `<button class="success" onclick="setUserApproval('${escapeHtml(u.username)}', true)">Approve</button>`
+                    }
+                    <button class="danger" onclick="deleteUserAccount('${escapeHtml(u.username)}')">Delete</button>
+                  </td>
+                </tr>
+              `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } catch (_) {
+      adminLogout();
+    }
+  }
+
+  async function setUserApproval(username, approved) {
+    const adminToken = getAdminToken();
+    const res = await fetch(`${WORKER_URL}/api/admin/approve`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Token": adminToken,
+      },
+      body: JSON.stringify({ username, approved }),
+    });
+    if (res.ok) {
+      loadAdminUsers();
+      checkSession();
+    } else {
+      adminLogout();
+    }
+  }
+
+  async function deleteUserAccount(username) {
+    const adminToken = getAdminToken();
+    const res = await fetch(`${WORKER_URL}/api/admin/delete`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Token": adminToken,
+      },
+      body: JSON.stringify({ username }),
+    });
+    if (res.ok) {
+      loadAdminUsers();
+    } else {
+      adminLogout();
+    }
+  }
+
+  // Initial load & auto-refresh games every 15 seconds
+  checkSession();
+  loadGames();
+  setInterval(loadGames, 15000);
+</script>
+</body>
+</html>
